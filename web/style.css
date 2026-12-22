@@ -52,7 +52,50 @@ body {
 
 .muted { color: var(--muted); font-size: 13px; }
 
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .badges { display: flex; gap: 8px; }
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.nav-pill:visited {
+  color: var(--muted);
+}
+
+.nav-pill:hover {
+  color: var(--text);
+  border-color: var(--muted);
+  background: rgba(139, 148, 158, 0.08);
+}
+
+.nav-pill svg {
+  flex-shrink: 0;
+  opacity: 0.9;
+}
 
 .badge {
   font-size: 12px;
