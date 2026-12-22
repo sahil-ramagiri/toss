@@ -32,29 +32,37 @@ flowchart LR
     TC -->|"WebSocket via DERP"| Web["Static web viewer\n(toss.wasm + xterm.js)"]
 ```
 
-## Quickstart
+## Installation
 
-### Install
-
-**macOS & Linux (prebuilt binary):**
+### macOS & Linux
 
 ```bash
 curl -fsSL https://sahil-ramagiri.github.io/toss/install.sh | sh
 ```
 
-**Windows (PowerShell):**
+Installs the latest release binary to `~/.local/bin/toss` and verifies its SHA256 checksum. You can customize the target directory or pin a version:
+
+```bash
+curl -fsSL https://sahil-ramagiri.github.io/toss/install.sh | TOSS_INSTALL_DIR=/usr/local/bin TOSS_VERSION=v0.2.0 sh
+```
+
+### Windows (PowerShell)
 
 ```powershell
 irm https://sahil-ramagiri.github.io/toss/install.ps1 | iex
 ```
 
-**With Go (1.27+):**
+Installs `toss.exe` to `%LOCALAPPDATA%\toss\bin`, verifies its SHA256 checksum, and adds it to your user `PATH` (no admin required). Override with `$env:TOSS_INSTALL_DIR` or `$env:TOSS_VERSION`.
+
+### With Go (1.27+)
 
 ```bash
 go install github.com/sahil-ramagiri/toss/cmd/toss@latest
 ```
 
-**Or download prebuilt binaries** (macOS, Linux, Windows) from [GitHub Releases](https://github.com/sahil-ramagiri/toss/releases/latest).
+### Prebuilt binaries
+
+Download archives and `checksums.txt` for Linux (`amd64`/`arm64`), macOS (`amd64`/`arm64`), and Windows (`amd64`/`arm64`) directly from [GitHub Releases](https://github.com/sahil-ramagiri/toss/releases/latest).
 
 ### Build from source
 
@@ -64,31 +72,25 @@ cd toss
 make build wasm
 ```
 
+## Quickstart
+
 ### Share a command
 
 ```bash
 # Share a Python REPL (read-only default)
-./bin/toss --share=stdout,stderr -- python3
+toss --share=stdout,stderr -- python3
 
 # Share an AI coding agent or editor (two-way interactive)
 # Use -w to pause before launch (so fullscreen TUIs don't hide the link) and -q for a QR code
-./bin/toss -i -w -q -- opencode
-./bin/toss -i -- claude
-./bin/toss --share=stdin,stdout,stderr -- nvim
-
-# List, stop, or force-kill active local toss sessions from another terminal
-./bin/toss list
-./bin/toss list -q
-./bin/toss stop <id>
-./bin/toss stop --all
-./bin/toss kill <id>
-./bin/toss kill -a
+toss -i -w -q -- opencode
+toss -i -- claude
+toss --share=stdin,stdout,stderr -- nvim
 
 # Separate stdout/stderr in pipe mode
-./bin/toss --mode=pipe --share=stdout,stderr -- sh -c 'echo out; echo err >&2'
+toss --mode=pipe --share=stdout,stderr -- sh -c 'echo out; echo err >&2'
 
 # Use a custom self-hosted static viewer URL
-./bin/toss --web-url=https://your-site.example -- python3
+toss --web-url=https://your-site.example -- python3
 ```
 
 ### Manage active sessions
@@ -97,23 +99,23 @@ Every running `toss` share process registers itself locally so you can inspect o
 
 ```bash
 # List active sessions with their ID, command, uptime, CLI join command, and web URL
-./bin/toss list            # alias: toss ls
-./bin/toss list -q         # also show QR code for each active session
-./bin/toss list --json     # machine-readable JSON output
+toss list            # alias: toss ls
+toss list -q         # also show QR code for each active session
+toss list --json     # machine-readable JSON output
 
 # Gracefully stop (SIGTERM) one or more sessions, or all sessions
-./bin/toss stop <id> [<id>...]
-./bin/toss stop -a         # or --all
+toss stop <id> [<id>...]
+toss stop -a         # or --all
 
 # Force-kill (SIGKILL) one or more sessions, or all sessions
-./bin/toss kill <id> [<id>...]
-./bin/toss kill -a         # or --all
+toss kill <id> [<id>...]
+toss kill -a         # or --all
 ```
 
 ### Join from another terminal
 
 ```bash
-./bin/toss join tc...
+toss join tc...
 ```
 
 ### CLI reference
