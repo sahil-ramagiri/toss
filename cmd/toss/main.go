@@ -186,15 +186,9 @@ func runJoin(args []string) int {
 			}
 		}()
 
-		winch := make(chan os.Signal, 1)
-		signal.Notify(winch, syscall.SIGWINCH)
-		go func() {
-			for range winch {
-				if w, h, err := term.GetSize(int(os.Stdout.Fd())); err == nil && w > 0 && h > 0 {
-					_ = proto.WriteJSON(conn, proto.MsgResize, proto.Resize{Cols: w, Rows: h})
-				}
-			}
-		}()
+		watchResize(func(w, h int) {
+			_ = proto.WriteJSON(conn, proto.MsgResize, proto.Resize{Cols: w, Rows: h})
+		})
 	}
 
 	for {
