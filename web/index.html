@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>toss — static tailcat terminal viewer</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot" id="status-dot"></span>
+      <strong>toss</strong>
+      <span class="muted">tailcat · e2ee · zero backend</span>
+    </div>
+    <div class="badges">
+      <span id="mode-badge" class="badge hidden"></span>
+      <span id="perm-badge" class="badge hidden"></span>
+    </div>
+  </header>
+
+  <section class="connect-bar">
+    <input
+      id="addr-input"
+      type="text"
+      placeholder="Paste tailcat share string (tc...)"
+      spellcheck="false"
+      autocomplete="off"
+    />
+    <button id="connect-btn" disabled>Loading WASM…</button>
+    <button id="disconnect-btn" class="secondary hidden">Disconnect</button>
+  </section>
+
+  <div id="status-line" class="status-line">Initializing Go WASM runtime...</div>
+
+  <main class="terminal-wrap">
+    <div id="terminal"></div>
+  </main>
+
+  <footer class="hint">
+    Tip: paste a <code>tc...</code> string above or open <code>#tc...</code> in the URL hash.
+    Two-way typing is enabled automatically only when the host shares <code>stdin</code>.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/xterm-addon-fit.js"></script>
+  <script src="wasm_exec.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

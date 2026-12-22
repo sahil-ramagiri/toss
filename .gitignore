@@ -1,0 +1,19 @@
+# Build artifacts
+bin/
+dist/
+web/toss.wasm
+web/wasm_exec.js
+
+# Secrets & local env
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*credentials*
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
