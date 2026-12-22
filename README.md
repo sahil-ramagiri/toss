@@ -13,7 +13,9 @@ Live static web viewer: **[https://sahil-ramagiri.github.io/toss](https://sahil-
 
 - **Zero backend, zero logins:** Uses `tailcat` (Tailscale's data plane without a control plane).
 - **Stream-level permissions:** Read-only by default (`--share=stdout,stderr`), opt-in two-way input (`-i` or `--share=stdin,stdout,stderr`).
-- **Late-join snapshots:** `charm.land/cvt` keeps the real terminal screen state on the host, so viewers joining mid-session immediately see the current TUI instead of a blank screen.
+- **Late-join snapshots:** `charm.land/cvt` keeps the real terminal screen state, cursor position, and active terminal modes on the host, so viewers joining mid-session immediately see the current TUI or REPL instead of a blank screen.
+- **QR codes & clickable links:** Pass `-q` to render a compact terminal QR code and `-w` to pause before launching fullscreen TUIs; web URLs are emitted as OSC 8 terminal hyperlinks.
+- **Local session management:** Discover, inspect, stop, or force-kill running `toss` sessions from any other terminal with `toss list`, `toss stop`, and `toss kill`.
 - **Drains terminal capability queries:** Safely handles modern TUIs (`opencode`, `claude`, `nvim`) that send DSR/DA/Kitty graphics queries at startup.
 - **PTY & pipe modes:** `--mode=pty` (default) for interactive apps; `--mode=pipe` for truly separated `stdout` and `stderr` streams.
 - **Privacy-preserving web links:** The `tc...` share string is passed in the URL `#fragment`, so it is never sent to any web server.
@@ -49,9 +51,18 @@ make build wasm
 ./bin/toss --share=stdout,stderr -- python3
 
 # Share an AI coding agent or editor (two-way interactive)
-./bin/toss -i -- opencode
+# Use -w to pause before launch (so fullscreen TUIs don't hide the link) and -q for a QR code
+./bin/toss -i -w -q -- opencode
 ./bin/toss -i -- claude
 ./bin/toss --share=stdin,stdout,stderr -- nvim
+
+# List, stop, or force-kill active local toss sessions from another terminal
+./bin/toss list
+./bin/toss list -q
+./bin/toss stop <id>
+./bin/toss stop --all
+./bin/toss kill <id>
+./bin/toss kill -a
 
 # Separate stdout/stderr in pipe mode
 ./bin/toss --mode=pipe --share=stdout,stderr -- sh -c 'echo out; echo err >&2'
@@ -60,11 +71,40 @@ make build wasm
 ./bin/toss --web-url=https://your-site.example -- python3
 ```
 
+### Manage active sessions
+
+Every running `toss` share process registers itself locally so you can inspect or stop sessions from another terminal or tmux pane (especially useful for fullscreen apps like `opencode` or `nvim`):
+
+```bash
+# List active sessions with their ID, command, uptime, CLI join command, and web URL
+./bin/toss list            # alias: toss ls
+./bin/toss list -q         # also show QR code for each active session
+./bin/toss list --json     # machine-readable JSON output
+
+# Gracefully stop (SIGTERM) one or more sessions, or all sessions
+./bin/toss stop <id> [<id>...]
+./bin/toss stop -a         # or --all
+
+# Force-kill (SIGKILL) one or more sessions, or all sessions
+./bin/toss kill <id> [<id>...]
+./bin/toss kill -a         # or --all
+```
+
 ### Join from another terminal
 
 ```bash
 ./bin/toss join tc...
 ```
+
+### CLI reference
+
+| Command | Description |
+| --- | --- |
+| `toss [flags] -- <cmd> [args...]` | Share a command (`-i` interactive stdin, `-w` wait for Enter before launch, `-q` show QR code, `--share`, `--mode`, `--web-url`, `-v`) |
+| `toss join [-v] <tc-addr>` | Connect to a shared session from another terminal |
+| `toss list [-q] [--json]` | List active local sessions (alias: `toss ls`) |
+| `toss stop <id...> \| -a \| --all` | Gracefully stop active local session(s) |
+| `toss kill <id...> \| -a \| --all` | Force-kill active local session(s) |
 
 ### Host your own static viewer
 

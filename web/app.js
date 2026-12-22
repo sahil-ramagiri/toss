@@ -25,6 +25,7 @@
 
   let session = null;
   let allowStdin = false;
+  let isPipeMode = false;
   let wasmReady = false;
 
   function setStatus(text, level) {
@@ -45,9 +46,17 @@
   });
 
   window.addEventListener("resize", () => {
-    if (fitAddon) fitAddon.fit();
-    if (session && allowStdin) {
-      session.sendResize(term.cols, term.rows);
+    if (!session || isPipeMode) {
+      if (fitAddon) fitAddon.fit();
+      return;
+    }
+    if (allowStdin && fitAddon) {
+      const prevCols = term.cols;
+      const prevRows = term.rows;
+      fitAddon.fit();
+      if (term.cols !== prevCols || term.rows !== prevRows) {
+        session.sendResize(term.cols, term.rows);
+      }
     }
   });
 
@@ -57,6 +66,7 @@
       session = null;
     }
     allowStdin = false;
+    isPipeMode = false;
     disconnectBtn.classList.add("hidden");
     connectBtn.classList.remove("hidden");
     resetBadges();
@@ -87,28 +97,46 @@
       onHello(raw) {
         const hello = JSON.parse(raw);
         allowStdin = Boolean(hello.share && hello.share.stdin);
-        const isPipe = hello.mode === "pipe";
-        term.options.convertEol = isPipe;
+        isPipeMode = hello.mode === "pipe";
+        term.options.convertEol = isPipeMode;
         const cmd = (hello.command || []).join(" ");
         modeBadge.textContent = hello.mode || "pty";
         modeBadge.classList.remove("hidden");
         permBadge.textContent = allowStdin ? "two-way (stdin enabled)" : "read-only";
         permBadge.className = "badge " + (allowStdin ? "rw" : "ro");
-        if (isPipe) {
+        if (isPipeMode) {
           if (fitAddon) fitAddon.fit();
         } else if (hello.cols && hello.rows) {
           term.resize(hello.cols, hello.rows);
         }
         setStatus(`Connected: ${cmd || "session"}`, "ok");
+        term.focus();
       },
       onSnapshot(raw) {
         const snap = JSON.parse(raw);
-        if (snap.ansi) {
-          term.reset();
-          // Ensure bare LFs from cvt snapshots return to column 0.
-          const normalized = snap.ansi.replace(/\r?\n/g, "\r\n");
-          term.write(normalized);
+        if (!isPipeMode && snap.cols > 0 && snap.rows > 0) {
+          term.resize(snap.cols, snap.rows);
         }
+        term.reset();
+        let seq = "";
+        if (snap.altScreen) {
+          seq += "\x1b[?1049h";
+        }
+        if (snap.ansi) {
+          // Paint full-width snapshot lines with auto-wrap disabled so padded
+          // rows never wrap, then restore cursor position, visibility, and modes.
+          const normalized = snap.ansi.replace(/\r?\n/g, "\r\n");
+          seq += "\x1b[H\x1b[?7l" + normalized + "\x1b[?7h";
+        }
+        const row = (snap.cursorY || 0) + 1;
+        const col = (snap.cursorX || 0) + 1;
+        seq += `\x1b[${row};${col}H`;
+        seq += snap.cursorHidden ? "\x1b[?25l" : "\x1b[?25h";
+        if (snap.modesAnsi) {
+          seq += snap.modesAnsi;
+        }
+        term.write(seq);
+        term.focus();
       },
       onStdout(data) {
         term.write(data);
@@ -156,7 +184,7 @@
     }
     try {
       const go = new window.Go();
-      const res = await fetch("toss.wasm");
+      const res = await fetch("toss.wasm?v=3");
       if (!res.ok) throw new Error(`HTTP ${res.status} fetching toss.wasm`);
       const bytes = await res.arrayBuffer();
       const { instance } = await WebAssembly.instantiate(bytes, go.importObject);

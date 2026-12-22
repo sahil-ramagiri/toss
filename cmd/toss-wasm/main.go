@@ -65,6 +65,12 @@ func callIfFn(obj js.Value, name string, args ...any) {
 	}
 }
 
+func bytesToJS(b []byte) js.Value {
+	arr := js.Global().Get("Uint8Array").New(len(b))
+	js.CopyBytesToJS(arr, b)
+	return arr
+}
+
 func main() {
 	js.Global().Set("tossConnect", js.FuncOf(func(this js.Value, args []js.Value) any {
 		if len(args) < 2 {
@@ -150,9 +156,9 @@ func main() {
 				case proto.MsgSnapshot:
 					callIfFn(cb, "onSnapshot", string(frame.Data))
 				case proto.MsgStdout:
-					callIfFn(cb, "onStdout", string(frame.Data))
+					callIfFn(cb, "onStdout", bytesToJS(frame.Data))
 				case proto.MsgStderr:
-					callIfFn(cb, "onStderr", string(frame.Data))
+					callIfFn(cb, "onStderr", bytesToJS(frame.Data))
 				case proto.MsgResize:
 					callIfFn(cb, "onResize", string(frame.Data))
 				case proto.MsgExit:
@@ -169,7 +175,10 @@ func main() {
 				if len(args) < 1 {
 					return nil
 				}
-				_ = sess.writeFrame(proto.MsgStdin, []byte(args[0].String()))
+				data := []byte(args[0].String())
+				go func() {
+					_ = sess.writeFrame(proto.MsgStdin, data)
+				}()
 				return nil
 			}),
 			"sendResize": js.FuncOf(func(this js.Value, args []js.Value) any {
@@ -177,11 +186,13 @@ func main() {
 					return nil
 				}
 				b, _ := json.Marshal(proto.Resize{Cols: args[0].Int(), Rows: args[1].Int()})
-				_ = sess.writeFrame(proto.MsgResize, b)
+				go func() {
+					_ = sess.writeFrame(proto.MsgResize, b)
+				}()
 				return nil
 			}),
 			"close": js.FuncOf(func(this js.Value, args []js.Value) any {
-				sess.close()
+				go sess.close()
 				return nil
 			}),
 		})

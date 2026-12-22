@@ -98,6 +98,7 @@ type Snapshot struct {
 	CursorY   int    `json:"cursorY"`
 	CursorHid bool   `json:"cursorHidden"`
 	ANSI      string `json:"ansi"`
+	ModesANSI string `json:"modesAnsi,omitempty"`
 }
 
 // Resize reports terminal dimensions.

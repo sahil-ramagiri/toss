@@ -142,3 +142,36 @@ func TestHubDoesNotDeadlockOnTerminalQueries(t *testing.T) {
 		t.Fatalf("unexpected snapshot dims: %dx%d", snap.Cols, snap.Rows)
 	}
 }
+
+func TestHubSnapshotPreservesCursorAndModes(t *testing.T) {
+	hub := NewHub(proto.Hello{
+		Mode:    "pty",
+		Command: []string{"python3"},
+		Cols:    80,
+		Rows:    24,
+		Share:   proto.ShareSet{Stdout: true, Stderr: true, Stdin: true},
+	}, nil, nil)
+	defer hub.Close()
+
+	// Simulate Python pyrepl startup: 2 banner lines, enable bracketed paste
+	// (?2004h) and application cursor keys (?1h), then print ">>> ".
+	hub.WriteStdout([]byte("Python 3.15\r\nType help.\r\n\x1b[?2004h\x1b[?1h>>> "))
+
+	snap := hub.Snapshot()
+	if snap.CursorX != 4 || snap.CursorY != 2 {
+		t.Fatalf("cursor = (%d,%d), want (4,2)", snap.CursorX, snap.CursorY)
+	}
+	if !strings.Contains(snap.ModesANSI, "\x1b[?1h") {
+		t.Fatalf("ModesANSI missing ?1h: %q", snap.ModesANSI)
+	}
+	if !strings.Contains(snap.ModesANSI, "\x1b[?2004h") {
+		t.Fatalf("ModesANSI missing ?2004h: %q", snap.ModesANSI)
+	}
+
+	// Disabling bracketed paste should remove it from subsequent snapshots.
+	hub.WriteStdout([]byte("\x1b[?2004l"))
+	snap = hub.Snapshot()
+	if strings.Contains(snap.ModesANSI, "\x1b[?2004h") {
+		t.Fatalf("ModesANSI still contains disabled ?2004h: %q", snap.ModesANSI)
+	}
+}

@@ -2,13 +2,30 @@ package runner
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
+	"strings"
 	"sync"
 
 	"charm.land/cvt"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/sahil-ramagiri/toss/internal/proto"
 )
+
+// trackedDECModes are DEC private modes restored for late-joining viewers.
+var trackedDECModes = []ansi.DECMode{
+	ansi.ModeCursorKeys,
+	ansi.ModeNumericKeypad,
+	ansi.ModeMouseX10,
+	ansi.ModeMouseNormal,
+	ansi.ModeMouseHighlight,
+	ansi.ModeMouseButtonEvent,
+	ansi.ModeMouseAnyEvent,
+	ansi.ModeFocusEvent,
+	ansi.ModeMouseExtSgr,
+	ansi.ModeBracketedPaste,
+}
 
 // Hub tracks the live terminal state using charm.land/cvt and fans out frames
 // to all connected viewers while enforcing ShareSet permissions.
@@ -18,6 +35,9 @@ type Hub struct {
 	hello   proto.Hello
 	viewers map[*viewer]struct{}
 	closed  bool
+
+	modesMu     sync.Mutex
+	activeModes map[ansi.DECMode]bool
 
 	onInput  func([]byte)
 	onResize func(cols, rows int)
@@ -54,25 +74,52 @@ func NewHub(hello proto.Hello, onInput func([]byte), onResize func(cols, rows in
 	hello.Rows = rows
 
 	emu := cvt.NewSafeEmulator(cols, rows)
+	h := &Hub{
+		emu:         emu,
+		hello:       hello,
+		viewers:     make(map[*viewer]struct{}),
+		activeModes: make(map[ansi.DECMode]bool),
+		onInput:     onInput,
+		onResize:    onResize,
+	}
+	emu.SetCallbacks(cvt.Callbacks{
+		EnableMode: func(m ansi.Mode) {
+			if dm, ok := m.(ansi.DECMode); ok {
+				h.modesMu.Lock()
+				h.activeModes[dm] = true
+				h.modesMu.Unlock()
+			}
+		},
+		DisableMode: func(m ansi.Mode) {
+			if dm, ok := m.(ansi.DECMode); ok {
+				h.modesMu.Lock()
+				delete(h.activeModes, dm)
+				h.modesMu.Unlock()
+			}
+		},
+	})
 	// Always drain terminal query replies (DSR, DA, OSC, Kitty) so emu.Write
 	// never blocks while holding h.mu.
 	go func() {
 		_, _ = io.Copy(io.Discard, emu)
 	}()
 
-	return &Hub{
-		emu:      emu,
-		hello:    hello,
-		viewers:  make(map[*viewer]struct{}),
-		onInput:  onInput,
-		onResize: onResize,
-	}
+	return h
 }
 
-// Snapshot returns the current rendered screen state from cvt.
-func (h *Hub) Snapshot() proto.Snapshot {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+func (h *Hub) modesANSI() string {
+	h.modesMu.Lock()
+	defer h.modesMu.Unlock()
+	var b strings.Builder
+	for _, dm := range trackedDECModes {
+		if h.activeModes[dm] {
+			fmt.Fprintf(&b, "\x1b[?%dh", dm.Mode())
+		}
+	}
+	return b.String()
+}
+
+func (h *Hub) snapshotLocked() proto.Snapshot {
 	pos := h.emu.CursorPosition()
 	return proto.Snapshot{
 		Cols:      h.hello.Cols,
@@ -82,7 +129,15 @@ func (h *Hub) Snapshot() proto.Snapshot {
 		CursorY:   pos.Y,
 		CursorHid: h.emu.CursorHidden(),
 		ANSI:      h.emu.Render(),
+		ModesANSI: h.modesANSI(),
 	}
+}
+
+// Snapshot returns the current rendered screen state from cvt.
+func (h *Hub) Snapshot() proto.Snapshot {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.snapshotLocked()
 }
 
 // ViewerCount returns the number of currently connected viewers.
@@ -186,16 +241,7 @@ func (h *Hub) HandleConn(conn net.Conn) {
 	var snap proto.Snapshot
 	hasSnap := hello.Share.Stdout || hello.Share.Stderr
 	if hasSnap {
-		pos := h.emu.CursorPosition()
-		snap = proto.Snapshot{
-			Cols:      hello.Cols,
-			Rows:      hello.Rows,
-			AltScreen: h.emu.IsAltScreen(),
-			CursorX:   pos.X,
-			CursorY:   pos.Y,
-			CursorHid: h.emu.CursorHidden(),
-			ANSI:      h.emu.Render(),
-		}
+		snap = h.snapshotLocked()
 	}
 	h.viewers[v] = struct{}{}
 	h.mu.Unlock()
