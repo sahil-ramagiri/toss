@@ -42,6 +42,12 @@ flowchart LR
 curl -fsSL https://sahil-ramagiri.github.io/toss/install.sh | sh
 ```
 
+**Windows (PowerShell):**
+
+```powershell
+irm https://sahil-ramagiri.github.io/toss/install.ps1 | iex
+```
+
 **With Go (1.27+):**
 
 ```bash
