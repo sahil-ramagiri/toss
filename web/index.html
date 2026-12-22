@@ -3,22 +3,44 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>toss — static tailcat terminal viewer</title>
+  <title>toss — encrypted tailcat terminal viewer</title>
+  <script>
+    (() => {
+      try {
+        const pref = localStorage.getItem("toss-theme") || "system";
+        const dark = pref === "dark" || (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.documentElement.dataset.themePref = pref;
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
+  <div class="bg-backdrop" aria-hidden="true"></div>
+
   <header class="topbar">
     <div class="brand">
-      <span class="dot" id="status-dot"></span>
-      <strong>toss</strong>
-      <span class="muted">tailcat · e2ee · zero backend</span>
+      <span class="brand-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 5 7 8 3 11"></polyline>
+          <line x1="8.5" y1="11" x2="13" y2="11"></line>
+        </svg>
+      </span>
+      <strong class="brand-name">toss</strong>
+      <span class="brand-tag">tailcat · e2ee · zero backend</span>
     </div>
+
     <div class="nav-right">
-      <div class="badges">
-        <span id="mode-badge" class="badge hidden"></span>
-        <span id="perm-badge" class="badge hidden"></span>
-      </div>
+      <button id="install-btn" class="nav-pill nav-pill-accent" type="button">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"/>
+          <path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/>
+        </svg>
+        <span>Install</span>
+      </button>
+
       <nav class="nav-links" aria-label="Project links">
         <a class="nav-pill" href="https://github.com/sahil-ramagiri/toss" target="_blank" rel="noopener noreferrer">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -28,41 +50,166 @@
         </a>
         <a class="nav-pill" href="https://github.com/sahil-ramagiri/toss/releases" target="_blank" rel="noopener noreferrer">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-            <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"/>
-            <path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/>
+            <path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"/>
           </svg>
           <span>Releases</span>
         </a>
       </nav>
+
+      <div class="theme-switcher" role="group" aria-label="Color theme">
+        <button type="button" class="theme-btn" data-theme-choice="system" title="Follow system theme" aria-label="System theme">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="1.5" y="2.5" width="13" height="9" rx="1.5"></rect>
+            <line x1="5.5" y1="14" x2="10.5" y2="14"></line>
+            <line x1="8" y1="11.5" x2="8" y2="14"></line>
+          </svg>
+        </button>
+        <button type="button" class="theme-btn" data-theme-choice="light" title="Light theme" aria-label="Light theme">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="3"></circle>
+            <line x1="8" y1="1.5" x2="8" y2="3"></line>
+            <line x1="8" y1="13" x2="8" y2="14.5"></line>
+            <line x1="1.5" y1="8" x2="3" y2="8"></line>
+            <line x1="13" y1="8" x2="14.5" y2="8"></line>
+            <line x1="3.4" y1="3.4" x2="4.5" y2="4.5"></line>
+            <line x1="11.5" y1="11.5" x2="12.6" y2="12.6"></line>
+            <line x1="12.6" y1="3.4" x2="11.5" y2="4.5"></line>
+            <line x1="4.5" y1="11.5" x2="3.4" y2="12.6"></line>
+          </svg>
+        </button>
+        <button type="button" class="theme-btn" data-theme-choice="dark" title="Dark theme" aria-label="Dark theme">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13.5 9.8A5.5 5.5 0 0 1 6.2 2.5a5.5 5.5 0 1 0 7.3 7.3Z"></path>
+          </svg>
+        </button>
+      </div>
     </div>
   </header>
 
-  <section class="connect-bar">
-    <input
-      id="addr-input"
-      type="text"
-      placeholder="Paste tailcat share string (tc...)"
-      spellcheck="false"
-      autocomplete="off"
-    />
-    <button id="connect-btn" disabled>Loading WASM…</button>
-    <button id="disconnect-btn" class="secondary hidden">Disconnect</button>
-  </section>
+  <main class="workspace">
+    <section class="connect-strip">
+      <div class="connect-input-wrap">
+        <span class="input-prefix" aria-hidden="true">$</span>
+        <input
+          id="addr-input"
+          type="text"
+          placeholder="Paste tailcat share string (tc...) or open #tc..."
+          spellcheck="false"
+          autocomplete="off"
+        />
+      </div>
+      <div class="connect-actions">
+        <button id="connect-btn" class="btn-primary" type="button" disabled>Loading WASM…</button>
+        <button id="disconnect-btn" class="btn-secondary hidden" type="button">Disconnect</button>
+      </div>
+    </section>
 
-  <div id="status-line" class="status-line">Initializing Go WASM runtime...</div>
+    <section class="terminal-window" id="terminal-window">
+      <div class="window-titlebar">
+        <div class="window-controls">
+          <button id="dot-close" class="traffic-dot dot-red" type="button" title="Disconnect session" aria-label="Disconnect session"></button>
+          <button id="dot-fit" class="traffic-dot dot-yellow" type="button" title="Fit terminal to pane" aria-label="Fit terminal to pane"></button>
+          <button id="dot-expand" class="traffic-dot dot-green" type="button" title="Toggle expanded view" aria-label="Toggle expanded view"></button>
+        </div>
 
-  <main class="terminal-wrap">
-    <div id="terminal"></div>
+        <div class="window-title">
+          <span class="dot" id="status-dot"></span>
+          <span id="window-title-text">toss — ready</span>
+        </div>
+
+        <div class="window-meta">
+          <span id="mode-badge" class="badge hidden"></span>
+          <span id="perm-badge" class="badge hidden"></span>
+          <button id="copy-link-btn" class="win-action hidden" type="button" title="Copy shareable web URL">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5" y="5" width="9" height="9" rx="1.5"></rect>
+              <path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"></path>
+            </svg>
+            <span id="copy-link-label">Copy URL</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="terminal-body">
+        <div id="terminal"></div>
+      </div>
+
+      <div class="window-statusbar">
+        <span id="status-line" class="status-text">Initializing Go WASM runtime...</span>
+        <span id="dims-label" class="dims-text"></span>
+      </div>
+    </section>
   </main>
 
-  <footer class="hint">
-    Tip: paste a <code>tc...</code> string above or open <code>#tc...</code> in the URL hash.
-    Two-way typing is enabled automatically only when the host shares <code>stdin</code>.
+  <footer class="footer">
+    <span>Share links live in the URL <code>#fragment</code> and are never sent to any server.</span>
+    <span class="footer-sep" aria-hidden="true">·</span>
+    <button id="footer-install-btn" class="link-btn" type="button">Install toss CLI</button>
+    <span class="footer-sep" aria-hidden="true">·</span>
+    <a href="https://github.com/sahil-ramagiri/toss/releases/latest" target="_blank" rel="noopener noreferrer">Download binaries</a>
   </footer>
+
+  <div id="install-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="install-modal-title">Install toss CLI</h2>
+          <p class="modal-subtitle">Share any local CLI, REPL, TUI, or coding agent over encrypted tailcat links.</p>
+        </div>
+        <button id="install-close-btn" class="icon-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="install-section">
+        <div class="install-label">Quick install (macOS &amp; Linux)</div>
+        <div class="code-row">
+          <code>curl -fsSL https://sahil-ramagiri.github.io/toss/install.sh | sh</code>
+          <button class="copy-cmd-btn" type="button" data-copy="curl -fsSL https://sahil-ramagiri.github.io/toss/install.sh | sh">Copy</button>
+        </div>
+      </div>
+
+      <div class="install-section">
+        <div class="install-label">Go install (Go 1.27+)</div>
+        <div class="code-row">
+          <code>go install github.com/sahil-ramagiri/toss/cmd/toss@latest</code>
+          <button class="copy-cmd-btn" type="button" data-copy="go install github.com/sahil-ramagiri/toss/cmd/toss@latest">Copy</button>
+        </div>
+      </div>
+
+      <div class="install-section">
+        <div class="install-label">Prebuilt binaries</div>
+        <div class="release-grid">
+          <a class="release-card" href="https://github.com/sahil-ramagiri/toss/releases/latest" target="_blank" rel="noopener noreferrer">
+            <strong>macOS</strong>
+            <span>Apple Silicon &amp; Intel</span>
+          </a>
+          <a class="release-card" href="https://github.com/sahil-ramagiri/toss/releases/latest" target="_blank" rel="noopener noreferrer">
+            <strong>Linux</strong>
+            <span>amd64 &amp; arm64</span>
+          </a>
+          <a class="release-card" href="https://github.com/sahil-ramagiri/toss/releases/latest" target="_blank" rel="noopener noreferrer">
+            <strong>Windows</strong>
+            <span>amd64 &amp; arm64</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="install-section">
+        <div class="install-label">Quick usage</div>
+        <div class="code-row">
+          <code>toss -i -w -q -- opencode</code>
+          <button class="copy-cmd-btn" type="button" data-copy="toss -i -w -q -- opencode">Copy</button>
+        </div>
+        <div class="code-row">
+          <code>toss list &amp;&amp; toss stop --all</code>
+          <button class="copy-cmd-btn" type="button" data-copy="toss list && toss stop --all">Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/xterm-addon-fit.js"></script>
   <script src="wasm_exec.js"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

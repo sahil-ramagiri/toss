@@ -34,9 +34,23 @@ flowchart LR
 
 ## Quickstart
 
-### Build from source
+### Install
 
-Requires Go 1.27+ (or use `go install github.com/sahil-ramagiri/toss/cmd/toss@latest`):
+**macOS & Linux (prebuilt binary):**
+
+```bash
+curl -fsSL https://sahil-ramagiri.github.io/toss/install.sh | sh
+```
+
+**With Go (1.27+):**
+
+```bash
+go install github.com/sahil-ramagiri/toss/cmd/toss@latest
+```
+
+**Or download prebuilt binaries** (macOS, Linux, Windows) from [GitHub Releases](https://github.com/sahil-ramagiri/toss/releases/latest).
+
+### Build from source
 
 ```bash
 git clone https://github.com/sahil-ramagiri/toss.git
